@@ -46,13 +46,12 @@ On Appwrite Cloud, open your project in the [Console](https://cloud.appwrite.io)
 
 ### Repository settings
 
-Every setting is optional. Add an `appwrite.review.json` to the root of the base branch to change them, since it is read from there; a file that does not parse falls back to the defaults and the review says why. Its [JSON Schema](https://hansi.codes/schema.json) gives editors completion.
+Every setting is optional. Add an `appwrite.review.json` to the root of the base branch to change them, since it is read from there; a file that does not parse falls back to the defaults and the review says why.
 
 Repositories that still have a `.hansi.json` keep working: it is read when there is no `appwrite.review.json`, with the same settings. Rename it to move over.
 
 ```json
 {
-	"$schema": "https://hansi.codes/schema.json",
 	"reviews": {
 		"profile": "balanced",
 		"pathFilters": ["src/**", "!src/generated/**"],

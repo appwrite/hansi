@@ -26,24 +26,13 @@ export async function readRepoConfig(
 	}
 	return null;
 }
-/**
- * The current version of the config file's JSON Schema. Bump it, and keep serving the old
- * versions, when a change would make existing files invalid.
- */
-export const REPO_CONFIG_SCHEMA_VERSION = 1;
-/** Where a version of the JSON Schema is published, for `"$schema"` in the config file. */
-export const repoConfigSchemaUrl = (version = REPO_CONFIG_SCHEMA_VERSION) =>
-	`https://hansi.codes/schema/v${version}.json`;
-/** The current schema's URL. `https://hansi.codes/schema.json` also serves the latest version. */
-export const REPO_CONFIG_SCHEMA_URL = repoConfigSchemaUrl();
 
 /**
- * Schema of `appwrite.review.json` in the repository root. Every field is optional. The descriptions end up
- * in the published JSON Schema, so editors show them.
+ * Schema of `appwrite.review.json` in the repository root. Every field is optional. Unknown keys
+ * are ignored, so a `"$schema"` line left in an older file still parses.
  */
 export const repoConfigSchema = z
 	.object({
-		$schema: z.string().optional().describe('The JSON Schema for this file.'),
 		reviews: z
 			.object({
 				enabled: z.boolean().default(true).describe('Review pull requests in this repository.'),
@@ -147,24 +136,6 @@ export type RepoConfig = z.infer<typeof repoConfigSchema>;
 export type RepoConfigInput = z.input<typeof repoConfigSchema>;
 
 export const defaultRepoConfig: RepoConfig = repoConfigSchema.parse({});
-
-/**
- * The JSON Schema for a published version, or null for an unknown one. It rejects unknown keys so
- * editors flag typos; parsing is more forgiving and ignores them.
- */
-export function repoConfigJsonSchema(version = REPO_CONFIG_SCHEMA_VERSION) {
-	// Only v1 exists so far. A v2 would keep generating v1 from a frozen copy of its schema.
-	if (version !== 1) return null;
-	const schema = z.toJSONSchema(repoConfigSchema, { io: 'input' });
-	const closeObjects = (node: unknown): void => {
-		if (!node || typeof node !== 'object') return;
-		const record = node as Record<string, unknown>;
-		if (record.type === 'object' && record.properties) record.additionalProperties = false;
-		Object.values(record).forEach(closeObjects);
-	};
-	closeObjects(schema);
-	return { $id: repoConfigSchemaUrl(version), ...schema };
-}
 
 export type RepoConfigResult =
 	{ ok: true; config: RepoConfig } | { ok: false; config: RepoConfig; errors: string[] };
