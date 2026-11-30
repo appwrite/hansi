@@ -68,7 +68,7 @@ export interface ConfiguredSkipInput {
 }
 
 /**
- * Filters from `.hansi.json`. A mention bypasses the automatic-only ones (auto off, drafts,
+ * Filters from `appwrite.review.json`. A mention bypasses the automatic-only ones (auto off, drafts,
  * base branches): asking is how you review those on purpose. Disabling reviews stops everyone.
  */
 export function configuredReviewSkip(input: ConfiguredSkipInput): ConfiguredSkip | null {
@@ -87,9 +87,9 @@ export function configuredReviewSkip(input: ConfiguredSkipInput): ConfiguredSkip
 export function configuredSkipSummary(reason: ConfiguredSkip, baseRef: string): string {
 	switch (reason) {
 		case 'disabled':
-			return 'Reviews are disabled in .hansi.json';
+			return 'Reviews are disabled in the repository config';
 		case 'automatic-disabled':
-			return 'Automatic reviews are disabled in .hansi.json';
+			return 'Automatic reviews are disabled in the repository config';
 		case 'draft':
 			return 'Draft pull request';
 		case 'base-branch':

@@ -2,10 +2,51 @@ import { describe, expect, test } from 'bun:test';
 import {
 	defaultRepoConfig,
 	parseRepoConfig,
+	readRepoConfig,
 	REPO_CONFIG_SCHEMA_URL,
 	repoConfigJsonSchema,
 	severityAtLeast
 } from './repo-config';
+
+describe('readRepoConfig', () => {
+	const reader = (files: Record<string, string>) => {
+		const asked: string[] = [];
+		const read = async (path: string) => {
+			asked.push(path);
+			return files[path] ?? null;
+		};
+		return { read, asked };
+	};
+
+	test('reads appwrite.review.json without looking further', async () => {
+		const { read, asked } = reader({
+			'appwrite.review.json': '{"language":"de"}',
+			'.hansi.json': '{"language":"fr"}'
+		});
+		expect(await readRepoConfig(read)).toEqual({
+			path: 'appwrite.review.json',
+			source: '{"language":"de"}'
+		});
+		expect(asked).toEqual(['appwrite.review.json']);
+	});
+
+	test('falls back to .hansi.json', async () => {
+		const { read } = reader({ '.hansi.json': '{"language":"fr"}' });
+		expect(await readRepoConfig(read)).toEqual({
+			path: '.hansi.json',
+			source: '{"language":"fr"}'
+		});
+	});
+
+	test('keeps an empty appwrite.review.json instead of falling back', async () => {
+		const { read } = reader({ 'appwrite.review.json': '', '.hansi.json': '{"language":"fr"}' });
+		expect((await readRepoConfig(read))?.path).toBe('appwrite.review.json');
+	});
+
+	test('returns null when the repository has no config', async () => {
+		expect(await readRepoConfig(reader({}).read)).toBeNull();
+	});
+});
 
 describe('parseRepoConfig', () => {
 	test('returns defaults for a missing file', () => {

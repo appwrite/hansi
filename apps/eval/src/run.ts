@@ -8,7 +8,7 @@ import {
 	modelUsage,
 	openSandbox,
 	parseRepoConfig,
-	REPO_CONFIG_FILE,
+	readRepoConfig,
 	runReview,
 	type Log,
 	type ModelCall,
@@ -83,11 +83,12 @@ export async function checkoutCase(
 				{ cwd: dir, token, signal }
 			);
 		}
-		const baseConfig = await git(['show', `${evalCase.base}:${REPO_CONFIG_FILE}`], {
-			cwd: dir,
-			token,
-			signal
-		}).catch(() => null);
+		const baseConfig =
+			(
+				await readRepoConfig((path) =>
+					git(['show', `${evalCase.base}:${path}`], { cwd: dir, token, signal }).catch(() => null)
+				)
+			)?.source ?? null;
 		return { dir, diff, baseConfig, close };
 	} catch (error) {
 		await close();

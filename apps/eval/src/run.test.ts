@@ -51,7 +51,7 @@ describe('checkoutCase and reviewCase', () => {
 		await run(['config', 'uploadpack.allowAnySHA1InWant', 'true']);
 		await Bun.write(join(origin, 'src/math.ts'), 'export const one = 1;\n');
 		await Bun.write(
-			join(origin, '.hansi.json'),
+			join(origin, 'appwrite.review.json'),
 			JSON.stringify({ reviews: { profile: 'strict' } })
 		);
 		await run(['add', '.']);
