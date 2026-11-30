@@ -1,4 +1,4 @@
-import { parseRepoConfig, REPO_CONFIG_FILE } from './config';
+import { parseRepoConfig, readRepoConfig } from './config';
 import { runChat, type ThreadMessage } from './chat';
 import {
 	chatFinding,
@@ -192,7 +192,8 @@ export async function runChatJob(
 		const pr = await github.getPullRequest(job.pullNumber);
 		files.headSha = pr.headSha;
 		// Settings and guidelines come from the base branch, which the PR author cannot change.
-		const { config } = parseRepoConfig(await github.getFileContent(REPO_CONFIG_FILE, pr.baseSha));
+		const configFile = await readRepoConfig((path) => github.getFileContent(path, pr.baseSha));
+		const { config } = parseRepoConfig(configFile?.source);
 
 		const comments = early ?? (await threadOf());
 		const thread: ThreadMessage[] = comments.map((c) => ({

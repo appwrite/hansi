@@ -37,7 +37,7 @@ Table of Contents:
 - **Commands in a sandbox** - With an [open-runtimes orchestrator](https://github.com/open-runtimes/orchestrator), the agents can run tests, type checkers and short scripts in an isolated sandbox of the pull request head. Nothing from a reviewed repository runs in the Hansi container.
 - **Decisions made by code** - The model proposes a merge-confidence tier; open findings cap it, and whether to approve or request changes is decided by the code, never by the model.
 - **Chat on pull requests** - Mention Hansi on a pull request or in a review thread, or reply to one of its findings, and it answers once, with the same read-only tools as a review.
-- **Configurable per repository** - A `.hansi.json` file on the base branch sets the profile, paths, severity thresholds and extra instructions. A pull request cannot change how it is reviewed.
+- **Configurable per repository** - An `appwrite.review.json` file on the base branch sets the profile, paths, severity thresholds and extra instructions. A pull request cannot change how it is reviewed.
 - **Built on Appwrite's queue** - Jobs are read with [utopia-php/queue](https://github.com/utopia-php/queue), the same way Appwrite's own workers read a queue, so attempts, backoff and dead letters behave the same.
 
 ## Getting Started
@@ -46,11 +46,12 @@ On Appwrite Cloud, open your project in the [Console](https://cloud.appwrite.io)
 
 ### Repository settings
 
-Every setting is optional. Add a `.hansi.json` to the base branch to change them, since it is read from there; a file that does not parse falls back to the defaults and the review says why. The file is the same one [hansi.codes](https://hansi.codes) reads, and its [JSON Schema](https://hansi.codes/schema.json) gives editors completion.
+Every setting is optional. Add an `appwrite.review.json` to the root of the base branch to change them, since it is read from there; a file that does not parse falls back to the defaults and the review says why.
+
+Repositories that still have a `.hansi.json` keep working: it is read when there is no `appwrite.review.json`, with the same settings. Rename it to move over.
 
 ```json
 {
-	"$schema": "https://hansi.codes/schema.json",
 	"reviews": {
 		"profile": "balanced",
 		"pathFilters": ["src/**", "!src/generated/**"],

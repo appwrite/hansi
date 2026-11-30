@@ -2,6 +2,7 @@ import {
 	blockingSeverity,
 	changeRequestSeverity,
 	parseRepoConfig,
+	readRepoConfig,
 	REPO_CONFIG_FILE,
 	severityAtLeast,
 	tierMeaning,
@@ -207,10 +208,12 @@ async function executeReview(
 	}
 
 	// Configuration comes from the base branch: a pull request must not rewrite its own review
-	// rules. Changes to .hansi.json apply once they are merged.
-	const { config, ...configResult } = parseRepoConfig(
-		await github.getFileContent(REPO_CONFIG_FILE, pr.baseSha)
-	);
+	// rules. Changes to appwrite.review.json apply once they are merged.
+	const configFile = await readRepoConfig((path) => github.getFileContent(path, pr.baseSha));
+	if (configFile && configFile.path !== REPO_CONFIG_FILE) {
+		log.info('read config from a legacy file name', { path: configFile.path });
+	}
+	const { config, ...configResult } = parseRepoConfig(configFile?.source);
 	const configSkip = configuredReviewSkip({
 		trigger,
 		enabled: config.reviews.enabled,

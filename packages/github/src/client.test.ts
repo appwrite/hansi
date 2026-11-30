@@ -95,6 +95,6 @@ describe('InstallationGitHubClientFactory', () => {
 			apiUrl
 		}).forRepository(repository);
 
-		expect(await github.getFileContent('.hansi.json', 'b')).toBeNull();
+		expect(await github.getFileContent('appwrite.review.json', 'b')).toBeNull();
 	});
 });

@@ -1,11 +1,45 @@
 import { describe, expect, test } from 'bun:test';
-import {
-	defaultRepoConfig,
-	parseRepoConfig,
-	REPO_CONFIG_SCHEMA_URL,
-	repoConfigJsonSchema,
-	severityAtLeast
-} from './repo-config';
+import { defaultRepoConfig, parseRepoConfig, readRepoConfig, severityAtLeast } from './repo-config';
+
+describe('readRepoConfig', () => {
+	const reader = (files: Record<string, string>) => {
+		const asked: string[] = [];
+		const read = async (path: string) => {
+			asked.push(path);
+			return files[path] ?? null;
+		};
+		return { read, asked };
+	};
+
+	test('reads appwrite.review.json without looking further', async () => {
+		const { read, asked } = reader({
+			'appwrite.review.json': '{"language":"de"}',
+			'.hansi.json': '{"language":"fr"}'
+		});
+		expect(await readRepoConfig(read)).toEqual({
+			path: 'appwrite.review.json',
+			source: '{"language":"de"}'
+		});
+		expect(asked).toEqual(['appwrite.review.json']);
+	});
+
+	test('falls back to .hansi.json', async () => {
+		const { read } = reader({ '.hansi.json': '{"language":"fr"}' });
+		expect(await readRepoConfig(read)).toEqual({
+			path: '.hansi.json',
+			source: '{"language":"fr"}'
+		});
+	});
+
+	test('keeps an empty appwrite.review.json instead of falling back', async () => {
+		const { read } = reader({ 'appwrite.review.json': '', '.hansi.json': '{"language":"fr"}' });
+		expect((await readRepoConfig(read))?.path).toBe('appwrite.review.json');
+	});
+
+	test('returns null when the repository has no config', async () => {
+		expect(await readRepoConfig(reader({}).read)).toBeNull();
+	});
+});
 
 describe('parseRepoConfig', () => {
 	test('returns defaults for a missing file', () => {
@@ -16,7 +50,7 @@ describe('parseRepoConfig', () => {
 	test('merges partial config with defaults', () => {
 		const result = parseRepoConfig(
 			JSON.stringify({
-				$schema: REPO_CONFIG_SCHEMA_URL,
+				$schema: 'https://hansi.codes/schema.json',
 				reviews: { profile: 'strict', pathFilters: ['!docs/**'] }
 			})
 		);
@@ -52,26 +86,6 @@ test('verdict settings default to approving and requesting changes on major find
 	);
 	expect(commentOnly.ok).toBe(true);
 	expect(commentOnly.config.reviews.requestChanges).toBe('never');
-});
-
-test('the JSON Schema describes every field and makes all of them optional', () => {
-	expect(REPO_CONFIG_SCHEMA_URL).toBe('https://hansi.codes/schema/v1.json');
-	expect(repoConfigJsonSchema(2)).toBeNull();
-	const schema = repoConfigJsonSchema() as {
-		$id: string;
-		required?: string[];
-		properties: Record<string, { description?: string; properties?: Record<string, unknown> }>;
-	};
-	expect(schema.$id).toBe(REPO_CONFIG_SCHEMA_URL);
-	expect(schema.required ?? []).toEqual([]);
-	expect(Object.keys(schema.properties.reviews!.properties!)).toContain('requestChanges');
-	expect(schema).toMatchObject({ additionalProperties: false });
-	for (const [key, property] of Object.entries(schema.properties)) {
-		expect({ key, description: property.description }).toEqual({
-			key,
-			description: expect.any(String)
-		});
-	}
 });
 
 test('every review gets a sandbox; the repository can add setup or turn the network off', () => {

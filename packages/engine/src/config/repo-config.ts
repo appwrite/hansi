@@ -7,25 +7,32 @@ export const reviewProfiles = ['chill', 'balanced', 'strict'] as const;
 export type ReviewProfile = (typeof reviewProfiles)[number];
 
 /** The repository config file, read from the pull request's base branch. */
-export const REPO_CONFIG_FILE = '.hansi.json';
-/**
- * The current version of the config file's JSON Schema. Bump it, and keep serving the old
- * versions, when a change would make existing files invalid.
- */
-export const REPO_CONFIG_SCHEMA_VERSION = 1;
-/** Where a version of the JSON Schema is published, for `"$schema"` in the config file. */
-export const repoConfigSchemaUrl = (version = REPO_CONFIG_SCHEMA_VERSION) =>
-	`https://hansi.codes/schema/v${version}.json`;
-/** The current schema's URL. `https://hansi.codes/schema.json` also serves the latest version. */
-export const REPO_CONFIG_SCHEMA_URL = repoConfigSchemaUrl();
+export const REPO_CONFIG_FILE = 'appwrite.review.json';
+/** Earlier names of the config file, still read when `REPO_CONFIG_FILE` is missing. */
+export const LEGACY_REPO_CONFIG_FILES = ['.hansi.json'] as const;
+/** Every name the config file is read from, first match wins. */
+export const REPO_CONFIG_FILES = [REPO_CONFIG_FILE, ...LEGACY_REPO_CONFIG_FILES] as const;
 
 /**
- * Schema of `.hansi.json` in the repository root. Every field is optional. The descriptions end up
- * in the published JSON Schema, so editors show them.
+ * Finds the config file with `read` (a file's contents at the base branch, or null when it is
+ * missing): `appwrite.review.json`, else a legacy name. Null when the repository has none.
+ */
+export async function readRepoConfig(
+	read: (path: string) => Promise<string | null>
+): Promise<{ path: (typeof REPO_CONFIG_FILES)[number]; source: string } | null> {
+	for (const path of REPO_CONFIG_FILES) {
+		const source = await read(path);
+		if (source !== null) return { path, source };
+	}
+	return null;
+}
+
+/**
+ * Schema of `appwrite.review.json` in the repository root. Every field is optional. Unknown keys
+ * are ignored, so a `"$schema"` line left in an older file still parses.
  */
 export const repoConfigSchema = z
 	.object({
-		$schema: z.string().optional().describe('The JSON Schema for this file.'),
 		reviews: z
 			.object({
 				enabled: z.boolean().default(true).describe('Review pull requests in this repository.'),
@@ -125,33 +132,15 @@ export const repoConfigSchema = z
 	.meta({ title: 'Hansi configuration', description: 'Configures Hansi for a repository.' });
 
 export type RepoConfig = z.infer<typeof repoConfigSchema>;
-/** The contents of `.hansi.json`, before defaults are applied. */
+/** The contents of `appwrite.review.json`, before defaults are applied. */
 export type RepoConfigInput = z.input<typeof repoConfigSchema>;
 
 export const defaultRepoConfig: RepoConfig = repoConfigSchema.parse({});
 
-/**
- * The JSON Schema for a published version, or null for an unknown one. It rejects unknown keys so
- * editors flag typos; parsing is more forgiving and ignores them.
- */
-export function repoConfigJsonSchema(version = REPO_CONFIG_SCHEMA_VERSION) {
-	// Only v1 exists so far. A v2 would keep generating v1 from a frozen copy of its schema.
-	if (version !== 1) return null;
-	const schema = z.toJSONSchema(repoConfigSchema, { io: 'input' });
-	const closeObjects = (node: unknown): void => {
-		if (!node || typeof node !== 'object') return;
-		const record = node as Record<string, unknown>;
-		if (record.type === 'object' && record.properties) record.additionalProperties = false;
-		Object.values(record).forEach(closeObjects);
-	};
-	closeObjects(schema);
-	return { $id: repoConfigSchemaUrl(version), ...schema };
-}
-
 export type RepoConfigResult =
 	{ ok: true; config: RepoConfig } | { ok: false; config: RepoConfig; errors: string[] };
 
-/** Parses `.hansi.json`. Invalid files fall back to defaults and report errors instead of throwing. */
+/** Parses `appwrite.review.json`. Invalid files fall back to defaults and report errors instead of throwing. */
 export function parseRepoConfig(source: string | null | undefined): RepoConfigResult {
 	if (!source?.trim()) return { ok: true, config: defaultRepoConfig };
 
