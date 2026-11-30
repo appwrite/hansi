@@ -2,7 +2,7 @@
 # starts the queue consumer, which reads Appwrite's queue with Appwrite's own PHP queue library
 # and hands each job to the service on loopback.
 
-FROM composer:2@sha256:cd3a90dc5624c59a2f9ddf80dad08569f06416db31de519024f249d63bca554b AS consumer
+FROM composer:2@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365 AS consumer
 
 WORKDIR /app/apps/consumer
 COPY apps/consumer/composer.json apps/consumer/composer.lock ./
