@@ -118,6 +118,12 @@ export interface ChatRef extends PullRef {
 	commentId: string;
 }
 
+/** How a chat job ended, as far as billing goes. */
+export interface ChatOutcome {
+	/** The answer resolved or dismissed a finding. */
+	settled: boolean;
+}
+
 export interface ResultsSink {
 	/** Every review of the pull request, this one included, newest first by creation. */
 	listReviews(pull: PullRef): Promise<ReviewRecord[]>;
@@ -158,6 +164,9 @@ export interface ResultsSink {
 	skipReview(review: ReviewRef, reason: string, headSha?: string): Promise<void>;
 	/** `reason` is shown to the project's users; keep internals out of it. */
 	failReview(review: ReviewRef, reason: string): Promise<void>;
-	/** Model usage of a chat job. Takes stored entries out of `usage` as it goes. */
-	recordChatUsage(chat: ChatRef, usage: ModelUsage[]): Promise<void>;
+	/**
+	 * Model usage of a chat job. Takes stored entries out of `usage` as it goes. `settled` says the
+	 * answer resolved or dismissed a finding: Appwrite bills a chat credit only for the others.
+	 */
+	recordChatUsage(chat: ChatRef, usage: ModelUsage[], outcome: ChatOutcome): Promise<void>;
 }

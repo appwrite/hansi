@@ -252,7 +252,7 @@ describe('AppwriteResultsSink', () => {
 		expect(Date.now() - started).toBeGreaterThanOrEqual(900);
 	});
 
-	test('sends chat usage keyed on the repository and the comment', async () => {
+	test('sends chat usage keyed on the repository and the comment, with whether it settled a finding', async () => {
 		const sink = new AppwriteResultsSink(serve());
 		const usage = [
 			{ role: 'chat', provider: 'p', model: 'm', inputTokens: 1, outputTokens: 2, durationMs: 3 }
@@ -260,7 +260,8 @@ describe('AppwriteResultsSink', () => {
 
 		await sink.recordChatUsage(
 			{ projectId: 'project-1', repositoryId: 'repo-1', pullNumber: 7, commentId: '11' },
-			usage
+			usage,
+			{ settled: true }
 		);
 
 		expect(usage).toHaveLength(0);
@@ -273,6 +274,7 @@ describe('AppwriteResultsSink', () => {
 					projectId: 'project-1',
 					pullNumber: 7,
 					commentId: 11,
+					settled: true,
 					usage: [
 						{
 							role: 'chat',

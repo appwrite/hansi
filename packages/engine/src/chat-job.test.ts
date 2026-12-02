@@ -314,6 +314,8 @@ describe('runChatJob', () => {
 		expect(github.summary()).toContain('Divides.');
 		expect(results.review('review0')?.tier).toBe('S');
 		expect(results.chatUsage[0]?.usage.map((u) => u.role)).toEqual(['chat']);
+		// Settling a finding costs no chat credit.
+		expect(results.chatUsage[0]?.settled).toBe(true);
 	});
 
 	test('dismissing the finding that held approval back approves the reviewed head', async () => {
@@ -714,6 +716,8 @@ describe('runChatJob', () => {
 		expect(github.reviewComments.at(-1)?.body).toContain('That is for the author to settle.');
 		expect(results.findings[0]?.status).toBe('posted');
 		expect(github.resolved.has(rootId)).toBe(false);
+		// An answer that settles nothing is billed as a chat.
+		expect(results.chatUsage[0]?.settled).toBe(false);
 	});
 
 	test("a thread on another project's finding is left to that project", async () => {
