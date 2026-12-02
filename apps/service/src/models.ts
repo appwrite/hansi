@@ -24,6 +24,7 @@ export type ModelEnv = Pick<
 	| 'HANSI_VERIFY_MODEL'
 	| 'HANSI_REVIEW_REASONING'
 	| 'HANSI_VERIFY_REASONING'
+	| 'HANSI_MAX_OUTPUT_TOKENS'
 	| 'HANSI_BASIC_REVIEW_MODEL'
 	| 'HANSI_BASIC_VERIFY_MODEL'
 	| 'HANSI_EXPERT_REVIEW_MODEL'
@@ -109,7 +110,8 @@ export function createReviewModel(
 		model: providerModel(env, id),
 		provider: provider === 'bedrock' ? 'amazon-bedrock' : provider,
 		modelId: model,
-		reasoningEffort: reasoning ?? null
+		reasoningEffort: reasoning ?? null,
+		maxOutputTokens: env.HANSI_MAX_OUTPUT_TOKENS
 	};
 }
 

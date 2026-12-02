@@ -54,6 +54,11 @@ const schema = z
 		HANSI_REVIEW_REASONING: z.enum(reasoningEfforts).optional(),
 		/** Defaults to the reviewer's. */
 		HANSI_VERIFY_REASONING: z.enum(reasoningEfforts).optional(),
+		/**
+		 * Output tokens per model call, thinking included, for every model. Lower it for a model
+		 * whose cap is smaller, such as Claude 3 or 3.5 (4k to 8k).
+		 */
+		HANSI_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().default(32_000),
 
 		/**
 		 * The variables above are the normal strength's. A repository in Appwrite may review at

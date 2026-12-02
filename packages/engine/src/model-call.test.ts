@@ -3,7 +3,6 @@ import { APICallError, RetryError } from 'ai';
 import {
 	cachedPrompt,
 	callModel,
-	BEDROCK_CLAUDE_MAX_OUTPUT_TOKENS,
 	reasoningCallOptions,
 	type ModelCall,
 	type ModelFailure
@@ -81,23 +80,15 @@ test('passes a reasoning effort, and OpenRouter gets it in its own options', () 
 	});
 });
 
-test('gives Claude on Bedrock room for thinking and the submission, and leaves others alone', () => {
+test('passes the output limit the model was given', () => {
 	expect(
 		reasoningCallOptions({
 			provider: 'amazon-bedrock',
-			modelId: 'global.anthropic.claude-haiku-5-5',
-			reasoningEffort: 'high'
+			reasoningEffort: 'high',
+			maxOutputTokens: 32_000
 		})
-	).toEqual({ maxOutputTokens: BEDROCK_CLAUDE_MAX_OUTPUT_TOKENS, reasoning: 'high' });
-	expect(
-		reasoningCallOptions({ provider: 'amazon-bedrock', modelId: 'global.openai.gpt-6-luna' })
-	).toEqual({});
-	expect(
-		reasoningCallOptions({
-			provider: 'amazon-bedrock',
-			modelId: 'anthropic.claude-3-5-sonnet-20241022-v2:0'
-		})
-	).toEqual({});
+	).toEqual({ maxOutputTokens: 32_000, reasoning: 'high' });
+	expect(reasoningCallOptions({ provider: 'openai' })).toEqual({});
 });
 
 test('marks the prompt for caching where the provider needs asking', () => {
