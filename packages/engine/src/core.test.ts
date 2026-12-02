@@ -251,6 +251,33 @@ describe('runReview', () => {
 		body: 'Explained.'
 	});
 
+	test('moves a walkthrough the model wrote into the summary to its own field', async () => {
+		const model = new MockLanguageModelV4({
+			doGenerate: [
+				toolCall('submit_review', {
+					summary:
+						'Refactors divide.</summary>\n<parameter name="walkthrough">[{"path":"src/math.ts","change":"Stores the quotient first."}]',
+					findings: []
+				})
+			]
+		});
+
+		const result = await runReview({
+			repoDir,
+			diff,
+			pullRequest: { title: 'Refactor', body: '', author: 'octocat' },
+			config: parseRepoConfig('').config,
+			models: { review: { model, provider: 'mock', modelId: 'mock-1' } }
+		});
+
+		expect(result.status).toBe('completed');
+		if (result.status !== 'completed') return;
+		expect(result.summary).toBe('Refactors divide.');
+		expect(result.walkthrough).toEqual([
+			{ path: 'src/math.ts', change: 'Stores the quotient first.' }
+		]);
+	});
+
 	test('reviews, validates, filters, and verifies findings', async () => {
 		const model = new MockLanguageModelV4({
 			doGenerate: [

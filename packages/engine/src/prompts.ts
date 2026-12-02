@@ -64,7 +64,7 @@ D = serious problems.
 F = do not merge (broken, dangerous, or destroys data).
 Only grade below S for a finding you are submitting or one that is still open, and state that reason in one sentence as tier_reason.
 
-When done, call submit_review exactly once with a short summary of the change (2-4 sentences, what it does, not a judgement), a walkthrough (one short line per changed file), and your findings. The summary describes the change only: do not mention problems, risks, or findings in it.${options.subagents ? `\n\n${delegationGuidance(options.subagents)}` : ''}`;
+When done, call submit_review exactly once with a short summary of the change (2-4 sentences, what it does, not a judgement), a walkthrough (one short line per changed file), and your findings. The summary describes the change only: do not mention problems, risks, or findings in it. Pass the walkthrough in its own walkthrough argument as an array, never inside the summary.${options.subagents ? `\n\n${delegationGuidance(options.subagents)}` : ''}`;
 }
 
 /** What to report and how to look for it: shared by the reviewer and its subagents. */

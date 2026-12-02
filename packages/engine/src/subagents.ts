@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { runToSubmission } from './agent-loop';
 import { renderFileDiff, type FileDiff } from './diff';
 import { findingSchema, type Finding } from './findings';
+import { submittedInput } from './leaked-parameters';
 import { cachedPrompt, callModel, type ModelCallHooks } from './model-call';
 import type { ReviewModel } from './review';
 import type { EmitEvent } from './tools';
@@ -93,12 +94,11 @@ export function createDelegateTool(options: DelegateOptions) {
 						abortSignal
 					})
 				);
-				const call = result.toolCalls.findLast((c) => c.toolName === 'report' && !c.invalid);
-				if (!call) {
+				const report = submittedInput(result.toolCalls, 'report', reportSchema);
+				if (!report) {
 					emit({ type: 'subagent.completed', data: { findings: 0, ms: Date.now() - startedAt } });
 					return 'The subagent finished without a report. Do this part yourself.';
 				}
-				const report = reportSchema.parse(call.input);
 				options.onFindings(report.findings);
 				emit({
 					type: 'subagent.completed',
