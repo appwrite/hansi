@@ -166,7 +166,7 @@ describe('runReviewJob', () => {
 		expect(review?.comments.map((c) => [c.path, c.line])).toEqual([['src/math.ts', 2]]);
 
 		const [check] = github.checkRuns;
-		expect(check?.name).toBe('Hansi');
+		expect(check?.name).toBe('Appwrite');
 		expect(check?.outputs[0]?.title).toBe('Checking out the pull request');
 		expect(check?.conclusion).toBe('failure');
 		expect(check?.title).toStartWith('Tier B: ');
