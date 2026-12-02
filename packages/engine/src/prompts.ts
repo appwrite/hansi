@@ -210,7 +210,7 @@ function findingInstruction(
 ): string {
 	if (!aboutFinding) {
 		return reply?.finding
-			? `\n- This conversation is about a finding you posted ("${reply.finding.title}"), but only the pull request's author can resolve or dismiss it, and the commenter is not the author. Answer them, and do not say the finding is resolved or dismissed.`
+			? `\n- This conversation is about a finding you posted ("${reply.finding.title}"), but only the pull request's author or someone with write access to the repository can resolve or dismiss it, and the commenter is neither. Answer them, and do not say the finding is resolved or dismissed.`
 			: '';
 	}
 	const finding = reply?.finding;
