@@ -331,7 +331,7 @@ describe('runChatJob', () => {
 		expect(github.reviews.map((r) => [r.event, r.commitId])).toEqual([['APPROVE', headSha]]);
 		expect(github.reviews[0]?.body).toContain('Looks good to merge.');
 		expect(github.checkRuns.map((r) => [r.name, r.headSha, r.conclusion, r.title])).toEqual([
-			['Hansi', headSha, 'success', 'Tier S: Ready to merge']
+			['Appwrite', headSha, 'success', 'Tier S: Ready to merge']
 		]);
 	});
 

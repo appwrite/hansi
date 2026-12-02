@@ -10,8 +10,11 @@ import type { ModelUsage, ReviewRecord } from './results';
 // What the review and chat jobs share: the work directory, links into the Console, the bot's
 // change requests, and model usage.
 
-/** The check run the review reports on the commit. */
-export const CHECK_NAME = 'Hansi';
+/**
+ * The check the review reports on the commit: a check run on GitHub and Origin, a commit status on
+ * GitLab, Gitea and Bitbucket. It carries the product's name, not the engine's.
+ */
+export const CHECK_NAME = 'Appwrite';
 
 /** The check run follows the verdict, so teams can require it for merging. */
 export const checkConclusions = {
