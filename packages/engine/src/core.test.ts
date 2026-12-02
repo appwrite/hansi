@@ -251,6 +251,57 @@ describe('runReview', () => {
 		body: 'Explained.'
 	});
 
+	const leakedSummary =
+		'Refactors divide.</summary>\n<parameter name="walkthrough">[{"path":"src/math.ts","change":"Stores the quotient first."}]';
+	const leakedReview = (limits?: { maxReviewSteps: number }) =>
+		runReview({
+			repoDir,
+			diff,
+			pullRequest: { title: 'Refactor', body: '', author: 'octocat' },
+			config: parseRepoConfig('').config,
+			models: { review: { model: leakModel, provider: 'mock', modelId: 'mock-1' } },
+			...(limits && { limits })
+		});
+	let leakModel: MockLanguageModelV4;
+
+	test('makes the model resubmit a walkthrough it wrote into the summary', async () => {
+		leakModel = new MockLanguageModelV4({
+			doGenerate: [
+				toolCall('submit_review', { summary: leakedSummary, findings: [] }),
+				toolCall('submit_review', {
+					summary: 'Refactors divide.',
+					findings: [],
+					walkthrough: [{ path: 'src/math.ts', change: 'Resubmitted.' }]
+				})
+			]
+		});
+
+		const result = await leakedReview();
+
+		expect(result.status).toBe('completed');
+		if (result.status !== 'completed') return;
+		expect(leakModel.doGenerateCalls).toHaveLength(2);
+		const retry = JSON.stringify(leakModel.doGenerateCalls[1]?.prompt);
+		expect(retry).toContain('summary contains tool-call markup and the walkthrough argument');
+		expect(result.summary).toBe('Refactors divide.');
+		expect(result.walkthrough).toEqual([{ path: 'src/math.ts', change: 'Resubmitted.' }]);
+	});
+
+	test('recovers a leaked walkthrough when the model runs out of steps', async () => {
+		leakModel = new MockLanguageModelV4({
+			doGenerate: [toolCall('submit_review', { summary: leakedSummary, findings: [] })]
+		});
+
+		const result = await leakedReview({ maxReviewSteps: 1 });
+
+		expect(result.status).toBe('completed');
+		if (result.status !== 'completed') return;
+		expect(result.summary).toBe('Refactors divide.');
+		expect(result.walkthrough).toEqual([
+			{ path: 'src/math.ts', change: 'Stores the quotient first.' }
+		]);
+	});
+
 	test('reviews, validates, filters, and verifies findings', async () => {
 		const model = new MockLanguageModelV4({
 			doGenerate: [

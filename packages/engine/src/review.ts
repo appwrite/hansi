@@ -19,6 +19,7 @@ import {
 } from './diff';
 import { runToSubmission } from './agent-loop';
 import { dependencyChanges } from './dependencies';
+import { rejectingLeakedArguments, submittedInput } from './leaked-parameters';
 import { filterFiles, generatedMatcher, isGeneratedOutput, isLockfile } from './filters';
 import { cachedPrompt, callModel, type ModelCall, type ModelFailure } from './model-call';
 import {
@@ -201,32 +202,34 @@ export type ReviewResult =
 			filesTooLargeForPrompt: { omitted: number; total: number } | null;
 	  };
 
-const submissionSchema = z.object({
-	summary: z.string(),
-	findings: z.array(findingSchema),
-	resolved: z
-		.array(z.string())
-		.nullish()
-		.transform((ids) => ids ?? [])
-		.describe('Ids of <open_findings> that the current code fixes'),
-	dismissed: z
-		.array(z.object({ id: z.string(), reason: z.string() }))
-		.nullish()
-		.transform((entries) => entries ?? [])
-		.describe(
-			'<open_findings> whose replies show they do not apply, each with one sentence on why'
+const submissionSchema = rejectingLeakedArguments(
+	z.object({
+		summary: z.string(),
+		findings: z.array(findingSchema),
+		resolved: z
+			.array(z.string())
+			.nullish()
+			.transform((ids) => ids ?? [])
+			.describe('Ids of <open_findings> that the current code fixes'),
+		dismissed: z
+			.array(z.object({ id: z.string(), reason: z.string() }))
+			.nullish()
+			.transform((entries) => entries ?? [])
+			.describe(
+				'<open_findings> whose replies show they do not apply, each with one sentence on why'
+			),
+		tier: omittable(z.enum(tiers)).describe('Merge confidence for the whole pull request'),
+		walkthrough: z
+			.array(z.object({ path: z.string(), change: z.string() }))
+			.nullish()
+			.transform((entries) => entries ?? [])
+			.describe('One short line per changed file (or group of files) describing what changed'),
+		latest_changes: omittable(z.string()).describe(
+			'Incremental reviews only: one sentence on what the newest commits changed'
 		),
-	tier: omittable(z.enum(tiers)).describe('Merge confidence for the whole pull request'),
-	walkthrough: z
-		.array(z.object({ path: z.string(), change: z.string() }))
-		.nullish()
-		.transform((entries) => entries ?? [])
-		.describe('One short line per changed file (or group of files) describing what changed'),
-	latest_changes: omittable(z.string()).describe(
-		'Incremental reviews only: one sentence on what the newest commits changed'
-	),
-	tier_reason: omittable(z.string()).describe('One sentence explaining the tier')
-});
+		tier_reason: omittable(z.string()).describe('One sentence explaining the tier')
+	})
+);
 const verdictsSchema = z.object({
 	verdicts: z.array(
 		z.object({
@@ -407,7 +410,8 @@ export async function runReview(input: ReviewInput): Promise<ReviewResult> {
 	// 1. Review: an agent loop that explores the repo, then submits findings. It may hand tasks
 	//    to subagents that run in parallel; their findings join its own.
 	const submitReview = tool({
-		description: 'Submit the review. Call exactly once, at the end.',
+		description:
+			'Submit the review. Call exactly once, at the end. Each field is its own argument: summary is plain prose only, and walkthrough is an array of {path, change} objects, never text inside summary.',
 		inputSchema: submissionSchema,
 		execute: async () => 'Review submitted.'
 	});
@@ -444,15 +448,12 @@ export async function runReview(input: ReviewInput): Promise<ReviewResult> {
 			abortSignal: input.signal
 		})
 	);
-	const submission = review.toolCalls.findLast(
-		(call) => call.toolName === 'submit_review' && !call.invalid
-	);
-	if (!submission) {
+	const submitted = submittedInput(review.toolCalls, 'submit_review', submissionSchema);
+	if (!submitted) {
 		throw new Error(
 			'The review model did not submit a valid review. Check that it supports tool calling.'
 		);
 	}
-	const submitted = submissionSchema.parse(submission.input);
 	const { summary } = submitted;
 	const findings = [...submitted.findings, ...subagentFindings];
 	const openFindings = input.openFindings ?? [];
@@ -882,8 +883,8 @@ async function verifyFindings(
 		})
 	);
 
-	const call = result.toolCalls.findLast((c) => c.toolName === 'submit_verdicts' && !c.invalid);
-	const verdicts = call ? verdictsSchema.parse(call.input).verdicts : [];
+	const verdicts =
+		submittedInput(result.toolCalls, 'submit_verdicts', verdictsSchema)?.verdicts ?? [];
 	const byId = new Map(verdicts.map((v) => [v.id, v]));
 	input.onEvent?.({ type: 'verify.completed', data: { verdicts } });
 
