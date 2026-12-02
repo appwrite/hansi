@@ -4,6 +4,29 @@ const OPEN = '<parameter name="';
 const CLOSE = '</parameter>';
 
 /**
+ * Rejects a submission whose text carries another argument in tool-call markup.
+ *
+ * The SDK hands the model the validation error and the loop goes on, so the model submits again
+ * with each argument in its own field: the leak never reaches the pull request. The error names
+ * the argument that leaked so the model knows what to move.
+ */
+export function rejectingLeakedArguments<T extends z.ZodObject>(schema: T): T {
+	const names = new Set(Object.keys(schema.shape));
+	return schema.superRefine((value, ctx) => {
+		for (const [key, text] of Object.entries(value as Record<string, unknown>)) {
+			if (typeof text !== 'string') continue;
+			const leaked = splitLeaked(text, key, names).leaked.map(([name]) => name);
+			if (leaked.length === 0) continue;
+			ctx.addIssue({
+				code: 'custom',
+				path: [key],
+				message: `${key} contains tool-call markup and the ${leaked.join(', ')} argument. Submit again with ${key} as plain text only and ${leaked.join(', ')} as its own argument${leaked.length > 1 ? 's' : ''}, in JSON.`
+			});
+		}
+	}) as T;
+}
+
+/**
  * Reads a submission tool call, repairing arguments the model wrote into another argument's text.
  *
  * Claude Haiku sometimes closes a string argument with its own tool-call markup and writes the
@@ -12,8 +35,9 @@ const CLOSE = '</parameter>';
  * The summary then shows that markup and raw JSON on the pull request. It also sometimes sends an
  * array or object argument as a JSON string.
  *
- * Calls are tried newest first, valid or not: a call the SDK rejected only because an argument
- * leaked into another one is recovered. For each, the input is tried repaired (leaked arguments
+ * `rejectingLeakedArguments` makes the model submit such a call again; this is the fallback for a
+ * model that runs out of steps first. Calls are tried newest first, valid or not, so a call the
+ * SDK rejected only because an argument leaked into another one is recovered. For each, the input is tried repaired (leaked arguments
  * moved to their own field and JSON strings decoded), then only stripped of the markup, then as
  * sent, and the first that matches the schema wins. Returns null when no call matches.
  */

@@ -19,7 +19,7 @@ import {
 } from './diff';
 import { runToSubmission } from './agent-loop';
 import { dependencyChanges } from './dependencies';
-import { submittedInput } from './leaked-parameters';
+import { rejectingLeakedArguments, submittedInput } from './leaked-parameters';
 import { filterFiles, generatedMatcher, isGeneratedOutput, isLockfile } from './filters';
 import { cachedPrompt, callModel, type ModelCall, type ModelFailure } from './model-call';
 import {
@@ -202,32 +202,34 @@ export type ReviewResult =
 			filesTooLargeForPrompt: { omitted: number; total: number } | null;
 	  };
 
-const submissionSchema = z.object({
-	summary: z.string(),
-	findings: z.array(findingSchema),
-	resolved: z
-		.array(z.string())
-		.nullish()
-		.transform((ids) => ids ?? [])
-		.describe('Ids of <open_findings> that the current code fixes'),
-	dismissed: z
-		.array(z.object({ id: z.string(), reason: z.string() }))
-		.nullish()
-		.transform((entries) => entries ?? [])
-		.describe(
-			'<open_findings> whose replies show they do not apply, each with one sentence on why'
+const submissionSchema = rejectingLeakedArguments(
+	z.object({
+		summary: z.string(),
+		findings: z.array(findingSchema),
+		resolved: z
+			.array(z.string())
+			.nullish()
+			.transform((ids) => ids ?? [])
+			.describe('Ids of <open_findings> that the current code fixes'),
+		dismissed: z
+			.array(z.object({ id: z.string(), reason: z.string() }))
+			.nullish()
+			.transform((entries) => entries ?? [])
+			.describe(
+				'<open_findings> whose replies show they do not apply, each with one sentence on why'
+			),
+		tier: omittable(z.enum(tiers)).describe('Merge confidence for the whole pull request'),
+		walkthrough: z
+			.array(z.object({ path: z.string(), change: z.string() }))
+			.nullish()
+			.transform((entries) => entries ?? [])
+			.describe('One short line per changed file (or group of files) describing what changed'),
+		latest_changes: omittable(z.string()).describe(
+			'Incremental reviews only: one sentence on what the newest commits changed'
 		),
-	tier: omittable(z.enum(tiers)).describe('Merge confidence for the whole pull request'),
-	walkthrough: z
-		.array(z.object({ path: z.string(), change: z.string() }))
-		.nullish()
-		.transform((entries) => entries ?? [])
-		.describe('One short line per changed file (or group of files) describing what changed'),
-	latest_changes: omittable(z.string()).describe(
-		'Incremental reviews only: one sentence on what the newest commits changed'
-	),
-	tier_reason: omittable(z.string()).describe('One sentence explaining the tier')
-});
+		tier_reason: omittable(z.string()).describe('One sentence explaining the tier')
+	})
+);
 const verdictsSchema = z.object({
 	verdicts: z.array(
 		z.object({

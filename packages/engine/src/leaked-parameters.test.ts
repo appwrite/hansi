@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { z } from 'zod';
-import { submittedInput } from './leaked-parameters';
+import { rejectingLeakedArguments, submittedInput } from './leaked-parameters';
 
 const schema = z.object({
 	summary: z.string(),
@@ -114,5 +114,40 @@ describe('submittedInput', () => {
 		expect(submittedInput(calls, 'submit_review', schema)?.summary).toBe('Second.');
 		expect(submittedInput([call({ findings: [] }, true)], 'submit_review', schema)).toBeNull();
 		expect(submittedInput(calls, 'submit_verdicts', schema)).toBeNull();
+	});
+});
+
+describe('rejectingLeakedArguments', () => {
+	const strict = rejectingLeakedArguments(schema);
+
+	test('rejects an argument written into another one, naming both', () => {
+		const result = strict.safeParse({
+			summary: 'Adds X.</summary>\n<parameter name="walkthrough">[]',
+			findings: []
+		});
+
+		expect(result.success).toBe(false);
+		expect(result.error?.issues[0]?.path).toEqual(['summary']);
+		expect(result.error?.issues[0]?.message).toContain('the walkthrough argument');
+	});
+
+	test('accepts text that quotes markup naming no argument', () => {
+		const summary = 'Documents the `<parameter name="model">` tag.';
+
+		expect(strict.safeParse({ summary, findings: [] }).success).toBe(true);
+	});
+
+	test('still lets submittedInput repair a rejected call', () => {
+		const summary =
+			'Adds X.</summary>\n<parameter name="walkthrough">[{"path":"a.ts","change":"New."}]';
+
+		const submitted = submittedInput(
+			[call({ summary, findings: [] }, true)],
+			'submit_review',
+			strict
+		);
+
+		expect(submitted?.summary).toBe('Adds X.');
+		expect(submitted?.walkthrough).toEqual([{ path: 'a.ts', change: 'New.' }]);
 	});
 });

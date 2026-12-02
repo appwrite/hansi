@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { runToSubmission } from './agent-loop';
 import { renderFileDiff, type FileDiff } from './diff';
 import { findingSchema, type Finding } from './findings';
-import { submittedInput } from './leaked-parameters';
+import { rejectingLeakedArguments, submittedInput } from './leaked-parameters';
 import { cachedPrompt, callModel, type ModelCallHooks } from './model-call';
 import type { ReviewModel } from './review';
 import type { EmitEvent } from './tools';
@@ -20,12 +20,14 @@ const MAX_SUBAGENT_DIFF_CHARS = 60_000;
 export const SHARED_SANDBOX_GUIDANCE =
 	'Other reviewers may run commands in the same sandbox at the same time. Do not modify, move, or delete files in the working directory; write scratch files only under a new directory in /tmp.';
 
-const reportSchema = z.object({
-	findings: z.array(findingSchema),
-	notes: z
-		.string()
-		.describe('For the lead reviewer: what you checked, ruled out, or could not settle')
-});
+const reportSchema = rejectingLeakedArguments(
+	z.object({
+		findings: z.array(findingSchema),
+		notes: z
+			.string()
+			.describe('For the lead reviewer: what you checked, ruled out, or could not settle')
+	})
+);
 
 export interface DelegateOptions {
 	model: ReviewModel;
