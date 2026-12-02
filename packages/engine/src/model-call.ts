@@ -77,22 +77,35 @@ export async function callModel<T extends { usage: LanguageModelUsage }>(
 }
 
 /**
+ * Output tokens for one call to Claude on Bedrock. Bedrock caps a call that names none at a
+ * default too small for thinking at high effort plus a whole `submit_review`, which then stops at
+ * `length` with no submission. The Anthropic provider sets the model's own limit itself.
+ */
+export const BEDROCK_CLAUDE_MAX_OUTPUT_TOKENS = 32_000;
+
+/**
  * Settings for one model call. Official providers take the shared `reasoning` parameter.
  * OpenRouter only reads the effort from its own options.
  */
 export function reasoningCallOptions(model: {
 	provider: string;
+	modelId?: string;
 	reasoningEffort?: ReasoningEffort | null;
 }): {
 	reasoning?: ReasoningEffort;
+	maxOutputTokens?: number;
 	providerOptions?: { openrouter: { reasoning: { effort: ReasoningEffort } } };
 } {
+	const output =
+		model.provider === 'amazon-bedrock' && model.modelId?.includes('anthropic.claude-')
+			? { maxOutputTokens: BEDROCK_CLAUDE_MAX_OUTPUT_TOKENS }
+			: {};
 	const effort = model.reasoningEffort;
-	if (!effort) return {};
+	if (!effort) return output;
 	if (model.provider === 'openrouter') {
-		return { providerOptions: { openrouter: { reasoning: { effort } } } };
+		return { ...output, providerOptions: { openrouter: { reasoning: { effort } } } };
 	}
-	return { reasoning: effort };
+	return { ...output, reasoning: effort };
 }
 
 /** Bedrock models that support prompt caching; others may reject a cache point. */
