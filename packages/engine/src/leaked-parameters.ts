@@ -108,8 +108,10 @@ function repair(
 }
 
 /**
- * Splits `text` at the first `<parameter name="…">` that names one of the tool's arguments. What
- * comes before it is the argument's own text, without the closing tag the model wrote for it.
+ * Splits `text` at the first `<parameter name="…">` that names one of the tool's arguments and
+ * follows a closing tag: `</key>` for this argument or `</parameter>`. That closing tag is what
+ * a leak looks like; a summary that only quotes the markup, say in backticks, has none before it
+ * and is left whole. What comes before the split is the argument's own text, without that tag.
  */
 export function splitLeaked(
 	text: string,
@@ -118,7 +120,7 @@ export function splitLeaked(
 ): { text: string; leaked: [string, string][] } {
 	let start = -1;
 	for (let at = text.indexOf(OPEN); at !== -1; at = text.indexOf(OPEN, at + 1)) {
-		if (names.has(leakedName(text, at) ?? '')) {
+		if (names.has(leakedName(text, at) ?? '') && closesBefore(text, at, key)) {
 			start = at;
 			break;
 		}
@@ -134,6 +136,11 @@ export function splitLeaked(
 		leaked.push([name, stripClosing(part.slice(end + 2), [CLOSE, `</${name}>`])]);
 	}
 	return { text: stripClosing(text.slice(0, start), [`</${key}>`, CLOSE]), leaked };
+}
+
+function closesBefore(text: string, at: number, key: string): boolean {
+	const before = text.slice(0, at).trimEnd();
+	return before.endsWith(`</${key}>`) || before.endsWith(CLOSE);
 }
 
 function leakedName(text: string, at: number): string | null {

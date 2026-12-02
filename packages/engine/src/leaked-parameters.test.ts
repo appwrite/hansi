@@ -97,6 +97,17 @@ describe('submittedInput', () => {
 		expect(submitted?.walkthrough).toEqual([]);
 	});
 
+	test('leaves a quoted tag of one of the tool arguments whole', () => {
+		const summary = 'Handles a leaked `<parameter name="walkthrough">` in the summary.';
+
+		const submitted = submittedInput([call({ summary, findings: [] })], 'submit_review', schema);
+
+		expect(submitted?.summary).toBe(summary);
+		expect(rejectingLeakedArguments(schema).safeParse({ summary, findings: [] }).success).toBe(
+			true
+		);
+	});
+
 	test('leaves markup that names no argument of the tool', () => {
 		const summary = 'Documents the `<parameter name="model">` tag of the tool-call format.';
 
