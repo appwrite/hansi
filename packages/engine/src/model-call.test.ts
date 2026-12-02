@@ -92,6 +92,12 @@ test('gives Claude on Bedrock room for thinking and the submission, and leaves o
 	expect(
 		reasoningCallOptions({ provider: 'amazon-bedrock', modelId: 'global.openai.gpt-6-luna' })
 	).toEqual({});
+	expect(
+		reasoningCallOptions({
+			provider: 'amazon-bedrock',
+			modelId: 'anthropic.claude-3-5-sonnet-20241022-v2:0'
+		})
+	).toEqual({});
 });
 
 test('marks the prompt for caching where the provider needs asking', () => {

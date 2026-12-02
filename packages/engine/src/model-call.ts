@@ -83,6 +83,9 @@ export async function callModel<T extends { usage: LanguageModelUsage }>(
  */
 export const BEDROCK_CLAUDE_MAX_OUTPUT_TOKENS = 32_000;
 
+/** Claude 4 and later, which all accept that limit; Claude 3 and 3.5 stop at 4k to 8k. */
+const BEDROCK_CLAUDE_LONG_OUTPUT = /anthropic\.claude-(sonnet|opus|haiku|fable|mythos)-\d/;
+
 /**
  * Settings for one model call. Official providers take the shared `reasoning` parameter.
  * OpenRouter only reads the effort from its own options.
@@ -97,7 +100,7 @@ export function reasoningCallOptions(model: {
 	providerOptions?: { openrouter: { reasoning: { effort: ReasoningEffort } } };
 } {
 	const output =
-		model.provider === 'amazon-bedrock' && model.modelId?.includes('anthropic.claude-')
+		model.provider === 'amazon-bedrock' && BEDROCK_CLAUDE_LONG_OUTPUT.test(model.modelId ?? '')
 			? { maxOutputTokens: BEDROCK_CLAUDE_MAX_OUTPUT_TOKENS }
 			: {};
 	const effort = model.reasoningEffort;
