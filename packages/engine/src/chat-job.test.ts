@@ -677,9 +677,51 @@ describe('runChatJob', () => {
 		expect(github.issueComments.filter((c) => c.body.includes(replyMarker('940')))).toHaveLength(1);
 	});
 
-	test("only the pull request's author can settle a finding", async () => {
+	test('someone with write access who did not open the pull request can settle a finding', async () => {
 		const model = new MockLanguageModelV4({
-			doGenerate: [text('That is for the author to settle.')]
+			doGenerate: [
+				toolCalls(['mark_finding', { status: 'resolved', reason: 'Guarded in the caller' }]),
+				text('Right, resolving it.')
+			]
+		});
+		const { github, results, context } = setup([model]);
+		const rootId = seedFinding(github, results);
+		github.reviewComments.push({
+			id: '504',
+			inReplyToId: rootId,
+			author: 'reviewer',
+			isBot: false,
+			body: 'The caller guards b now.'
+		});
+
+		await runChatJob(
+			{
+				type: 'chat',
+				repository,
+				pullNumber: 7,
+				comment: {
+					id: '504',
+					kind: 'review',
+					rootCommentId: rootId,
+					author: 'reviewer',
+					authorAssociation: 'COLLABORATOR',
+					url: 'https://github.test/pull/7#discussion_r504'
+				},
+				unmentioned: true
+			},
+			context,
+			first
+		);
+
+		expect(model.doGenerateCalls[0]?.tools?.map((t) => t.name)).toContain('mark_finding');
+		expect(results.findings[0]?.status).toBe('resolved');
+		expect(github.resolved.has(rootId)).toBe(true);
+		expect(results.chatUsage[0]?.settled).toBe(true);
+	});
+
+	test('someone without write access who did not open the pull request cannot settle a finding', async () => {
+		const model = new MockLanguageModelV4({
+			doGenerate: [text('That is for the maintainers to settle.')]
 		});
 		const { github, results, context } = setup([model]);
 		const rootId = seedFinding(github, results);
@@ -701,7 +743,7 @@ describe('runChatJob', () => {
 					kind: 'review',
 					rootCommentId: rootId,
 					author: 'mallory',
-					authorAssociation: 'MEMBER',
+					authorAssociation: 'CONTRIBUTOR',
 					url: 'https://github.test/pull/7#discussion_r502'
 				},
 				unmentioned: true
@@ -712,11 +754,51 @@ describe('runChatJob', () => {
 
 		const call = model.doGenerateCalls[0];
 		expect(call?.tools?.map((t) => t.name)).not.toContain('mark_finding');
-		expect(JSON.stringify(call?.prompt)).toContain("only the pull request's author");
-		expect(github.reviewComments.at(-1)?.body).toContain('That is for the author to settle.');
+		expect(JSON.stringify(call?.prompt)).toContain(
+			"only the pull request's author or someone with write access to the repository"
+		);
+		expect(github.reviewComments.at(-1)?.body).toContain('That is for the maintainers to settle.');
 		expect(results.findings[0]?.status).toBe('posted');
 		expect(github.resolved.has(rootId)).toBe(false);
 		// An answer that settles nothing is billed as a chat.
+		expect(results.chatUsage[0]?.settled).toBe(false);
+	});
+
+	test('a finding that is already settled is not settled again, so the answer is billed', async () => {
+		const model = new MockLanguageModelV4({
+			doGenerate: [text('It was dismissed already.')]
+		});
+		const { github, results, context } = setup([model]);
+		const rootId = seedFinding(github, results);
+		results.findings[0]!.status = 'dismissed';
+		github.reviewComments.push({
+			id: '505',
+			inReplyToId: rootId,
+			author: 'octocat',
+			isBot: false,
+			body: 'Dismiss it again, please.'
+		});
+
+		await runChatJob(
+			{
+				type: 'chat',
+				repository,
+				pullNumber: 7,
+				comment: {
+					id: '505',
+					kind: 'review',
+					rootCommentId: rootId,
+					author: 'octocat',
+					authorAssociation: 'MEMBER',
+					url: 'https://github.test/pull/7#discussion_r505'
+				},
+				unmentioned: true
+			},
+			context,
+			first
+		);
+
+		expect(model.doGenerateCalls[0]?.tools?.map((t) => t.name)).not.toContain('mark_finding');
 		expect(results.chatUsage[0]?.settled).toBe(false);
 	});
 

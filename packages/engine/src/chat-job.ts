@@ -9,6 +9,7 @@ import {
 	settledFindings,
 	type ChatFindingRow
 } from './chat-finding';
+import { isTrustedCommenter } from './chat-policy';
 import { isBotAuthor, repliesToBot } from './chat-reply';
 import type { Attempt, EngineContext } from './context';
 import { absolutizeLinks, MARKER_NAMESPACE } from './format';
@@ -212,13 +213,19 @@ export async function runChatJob(
 					? { path: bodyFinding.path, line: bodyFinding.endLine }
 					: undefined;
 
-		// Replies on a finding Hansi posted can resolve or dismiss that finding.
+		// Replies on an open finding Hansi posted can resolve or dismiss that finding. One that is
+		// already settled is not offered again: a settled answer is free, so settling the same
+		// finding twice would make every later reply in its thread free too.
+		const replyFinding = chatFinding(findings, comment.rootCommentId);
 		const finding: ChatFindingRow | undefined =
-			chatFinding(findings, comment.rootCommentId) ?? bodyFinding;
+			(replyFinding && isOpen(findings, replyFinding.id) ? replyFinding : undefined) ?? bodyFinding;
 		const findingIds = finding ? (named.length ? named.map((f) => f.id) : [finding.id]) : [];
 
-		// Only the pull request's author settles a finding; anyone else gets an answer.
-		const byAuthor = comment.author.toLowerCase() === pr.author.toLowerCase();
+		// The people who may approve the pull request settle a finding, as its author does: anyone
+		// with write access to the repository. Anyone else gets an answer.
+		const canSettle =
+			comment.author.toLowerCase() === pr.author.toLowerCase() ||
+			isTrustedCommenter(comment.authorAssociation);
 		const learnings = await results.listLearnings(job.repository);
 
 		const token = await github.getInstallationToken();
@@ -270,9 +277,15 @@ export async function runChatJob(
 					});
 				},
 				onMarkFinding:
-					finding && byAuthor
+					finding && canSettle
 						? async (status, reason) => {
-								await results.updateFindings(pull, findingIds, { status, reason });
+								// Only findings still open move, so one settled meanwhile by
+								// another answer keeps the outcome it was given.
+								await results.updateFindings(pull, findingIds, {
+									status,
+									reason,
+									from: 'posted'
+								});
 								settled = true;
 							}
 						: undefined,
@@ -319,6 +332,11 @@ export async function runChatJob(
 				.catch((error: unknown) => log.warn('could not record chat usage', { err: error }));
 		}
 	}
+}
+
+/** Whether a finding of the pull request is still open, neither resolved nor dismissed. */
+function isOpen(findings: readonly { id: string; status: string }[], id: string): boolean {
+	return findings.some((f) => f.id === id && f.status === 'posted');
 }
 
 /** The threads of inline findings, each once; findings listed in a review body have none. */
