@@ -4,7 +4,14 @@ import { parseUnifiedDiff, renderFileDiff } from './diff';
 import { dependencyChanges, formatDependencyChanges } from './dependencies';
 import { filterFiles } from './filters';
 import { chatInstructions, formatChatContext, type ChatReplyContext } from './prompts';
-import { callModel, reasoningCallOptions, type ModelCall, type ModelFailure } from './model-call';
+import {
+	cachedPrompt,
+	callModel,
+	reasoningCallOptions,
+	withCachePoint,
+	type ModelCall,
+	type ModelFailure
+} from './model-call';
 import type { ReviewModel } from './review';
 import {
 	changedGuidelineFiles,
@@ -158,9 +165,14 @@ export async function runChat(input: ChatInput): Promise<string> {
 				),
 				...(input.sandbox ? [SANDBOX_GUIDANCE] : [])
 			].join('\n\n'),
-			prompt: parts.join('\n\n'),
+			prompt: cachedPrompt(input.model, parts.join('\n\n')),
 			tools,
 			stopWhen: isStepCount(20),
+			prepareStep: ({ stepNumber, initialMessages, responseMessages }) => {
+				if (stepNumber === 0) return undefined;
+				const messages = withCachePoint(input.model, [...initialMessages, ...responseMessages]);
+				return messages && { messages };
+			},
 			abortSignal: input.signal
 		})
 	);

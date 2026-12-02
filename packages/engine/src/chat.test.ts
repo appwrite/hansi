@@ -217,3 +217,29 @@ test('an untrusted commenter is not told to accept the decline or the guideline 
 	expect(prompt).not.toContain('deferred to the policy change');
 	expect(prompt).toContain('Base-branch guidelines');
 });
+
+test('caches the question and every step of the answer on Claude', async () => {
+	const model = new MockLanguageModelV4({
+		doGenerate: [
+			step([call('read_file', { path: 'a.ts' })], 'tool-calls'),
+			step([{ type: 'text' as const, text: 'It exports a constant.' }], 'stop')
+		]
+	});
+	await runChat({
+		repoDir,
+		repository: 'https://github.com/acme/api/blob',
+		headSha: 'abc123def',
+		pullRequest: { title: 'Config', body: '', author: 'octocat' },
+		diff: '',
+		thread: [{ author: 'octocat', body: 'What does a.ts do?', fromBot: false }],
+		learnings: [],
+		language: 'en',
+		model: { model, provider: 'amazon-bedrock', modelId: 'global.anthropic.claude-haiku-5-5' },
+		onRemember: async () => {}
+	});
+
+	const points = model.doGenerateCalls.map((options) =>
+		options.prompt.flatMap((message) => (message.providerOptions ? [message.role] : []))
+	);
+	expect(points).toEqual([['user'], ['user', 'tool']]);
+});

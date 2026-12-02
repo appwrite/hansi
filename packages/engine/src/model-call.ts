@@ -7,6 +7,8 @@ import {
 	type UserModelMessage
 } from 'ai';
 
+type ProviderOptions = NonNullable<UserModelMessage['providerOptions']>;
+
 /** A model call that finished: what it used, for cost tracking. */
 export interface ModelCall {
 	role: 'review' | 'verify' | 'chat';
@@ -101,6 +103,15 @@ export function reasoningCallOptions(model: {
 /** Bedrock models that support prompt caching; others may reject a cache point. */
 const BEDROCK_CACHING = /anthropic\.claude-(3-7|3-5-haiku|(sonnet|opus|haiku)-\d)|amazon\.nova/;
 
+/** The provider option that marks a message as a cache point, on providers that need one. */
+function cachePoint(model: { provider: string; modelId: string }): ProviderOptions | undefined {
+	if (model.provider === 'anthropic') return { anthropic: { cacheControl: { type: 'ephemeral' } } };
+	if (model.provider === 'amazon-bedrock' && BEDROCK_CACHING.test(model.modelId)) {
+		return { bedrock: { cachePoint: { type: 'default' } } };
+	}
+	return undefined;
+}
+
 /**
  * The prompt as one user message, marked for caching on providers that only cache when asked.
  * An agent loop re-sends it, and the instructions and tools before it, on every step.
@@ -109,13 +120,27 @@ export function cachedPrompt(
 	model: { provider: string; modelId: string },
 	text: string
 ): ModelMessage[] {
-	const providerOptions: UserModelMessage['providerOptions'] =
-		model.provider === 'anthropic'
-			? { anthropic: { cacheControl: { type: 'ephemeral' } } }
-			: model.provider === 'amazon-bedrock' && BEDROCK_CACHING.test(model.modelId)
-				? { bedrock: { cachePoint: { type: 'default' } } }
-				: undefined;
+	const providerOptions = cachePoint(model);
 	return [{ role: 'user', content: text, ...(providerOptions && { providerOptions }) }];
+}
+
+/**
+ * The messages of one agent step with a cache point on the last one, on providers that only
+ * cache when asked. A step re-sends everything before it, so without this every tool result is
+ * paid in full again on each later step. Rebuilt from the loop's initial and response messages on
+ * every step, so earlier steps' points do not pile up past the provider's limit (four on Claude).
+ */
+export function withCachePoint(
+	model: { provider: string; modelId: string },
+	messages: ModelMessage[]
+): ModelMessage[] | undefined {
+	const providerOptions = cachePoint(model);
+	const last = messages.at(-1);
+	if (!providerOptions || !last) return undefined;
+	return [
+		...messages.slice(0, -1),
+		{ ...last, providerOptions: { ...last.providerOptions, ...providerOptions } } as ModelMessage
+	];
 }
 
 /** The message and HTTP status of a model error, looking through the SDK's retry wrapper. */

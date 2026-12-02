@@ -6,7 +6,7 @@ import {
 	type ModelMessage,
 	type ToolSet
 } from 'ai';
-import { reasoningCallOptions } from './model-call';
+import { reasoningCallOptions, withCachePoint } from './model-call';
 import type { ReviewModel } from './review';
 
 /**
@@ -48,10 +48,16 @@ export async function runToSubmission(
 		return await generateText({
 			...settings,
 			stopWhen: [isStepCount(maxSteps), validCall(toolName)],
-			prepareStep: ({ stepNumber }) =>
-				stepNumber >= maxSteps - 1
-					? { toolChoice: { type: 'tool', toolName }, activeTools: [toolName] }
-					: undefined,
+			prepareStep: ({ stepNumber, initialMessages, responseMessages }) => {
+				const messages = withCachePoint(model, [...initialMessages, ...responseMessages]);
+				return {
+					...(messages && { messages }),
+					...(stepNumber >= maxSteps - 1 && {
+						toolChoice: { type: 'tool', toolName },
+						activeTools: [toolName]
+					})
+				};
+			},
 			// Every model call, including the one the SDK then rejects.
 			onLanguageModelCallEnd: (call) => {
 				usage = usage ? addUsage(usage, call.usage) : call.usage;
