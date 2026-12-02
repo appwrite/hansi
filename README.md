@@ -133,6 +133,7 @@ The service validates its environment on start (`apps/service/src/env.ts`) and e
 | `HANSI_VERIFY_MODEL`          | review model        | The verifier's model, as `provider:model` with the review model's provider.                       |
 | `HANSI_REVIEW_REASONING`      | provider's          | The reviewer's reasoning effort: `none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`.    |
 | `HANSI_VERIFY_REASONING`      | review effort       | The verifier's reasoning effort.                                                                  |
+| `HANSI_MAX_OUTPUT_TOKENS`     | 32000               | Output tokens per call, thinking included, for every model. Lower it below a model's output cap.  |
 | `HANSI_BASIC_REVIEW_MODEL`    | review model        | The basic strength's reviewer, as `provider:model`. See [Strengths](#strengths).                  |
 | `HANSI_BASIC_VERIFY_MODEL`    | basic review model  | The basic strength's verifier.                                                                    |
 | `HANSI_EXPERT_REVIEW_MODEL`   | review model        | The expert strength's reviewer.                                                                   |

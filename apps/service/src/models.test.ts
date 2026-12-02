@@ -76,6 +76,16 @@ describe('reasoning', () => {
 	});
 });
 
+describe('output limit', () => {
+	test('gives every model 32,000 output tokens unless told otherwise', () => {
+		const env = { ...base, HANSI_REVIEW_MODEL: 'bedrock:global.anthropic.claude-haiku-5-5' };
+		expect(createModels(parseEnv(env)).review.maxOutputTokens).toBe(32_000);
+		expect(
+			createModels(parseEnv({ ...env, HANSI_MAX_OUTPUT_TOKENS: '8192' })).review.maxOutputTokens
+		).toBe(8192);
+	});
+});
+
 describe('createStrengths', () => {
 	const normal = {
 		...base,

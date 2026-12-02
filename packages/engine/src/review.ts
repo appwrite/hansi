@@ -70,6 +70,11 @@ export interface ReviewModel {
 	modelId: string;
 	/** Absent means the provider's default. */
 	reasoningEffort?: ReasoningEffort | null;
+	/**
+	 * Output tokens per call, thinking included. Absent means the provider's default, which on
+	 * Bedrock is too small for Claude to think at high effort and still submit a whole review.
+	 */
+	maxOutputTokens?: number;
 }
 
 export interface ReviewInput {

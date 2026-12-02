@@ -58,6 +58,10 @@ export function loadEvalEnv(
 		problems.push(`${name}: one of ${reasoningEfforts.join(', ')}`);
 		return undefined;
 	};
+	const maxOutputTokens = Number(read('HANSI_MAX_OUTPUT_TOKENS') ?? 32_000);
+	if (!Number.isInteger(maxOutputTokens) || maxOutputTokens <= 0) {
+		problems.push('HANSI_MAX_OUTPUT_TOKENS: a positive whole number');
+	}
 	const runtimeClass = read('HANSI_SANDBOX_RUNTIME_CLASS') ?? 'gvisor';
 	if (!['runc', 'gvisor', 'kata'].includes(runtimeClass)) {
 		problems.push('HANSI_SANDBOX_RUNTIME_CLASS: one of runc, gvisor, kata');
@@ -73,6 +77,7 @@ export function loadEvalEnv(
 		HANSI_JUDGE_MODEL: read('HANSI_JUDGE_MODEL'),
 		HANSI_REVIEW_REASONING: reasoning('HANSI_REVIEW_REASONING'),
 		HANSI_VERIFY_REASONING: reasoning('HANSI_VERIFY_REASONING'),
+		HANSI_MAX_OUTPUT_TOKENS: maxOutputTokens,
 		HANSI_AI_SECRET: read('HANSI_AI_SECRET'),
 		HANSI_AI_REGION: read('HANSI_AI_REGION'),
 		HANSI_AI_BASE_URL: read('HANSI_AI_BASE_URL'),
