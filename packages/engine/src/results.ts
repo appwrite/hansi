@@ -158,6 +158,13 @@ export interface ResultsSink {
 	skipReview(review: ReviewRef, reason: string, headSha?: string): Promise<void>;
 	/** `reason` is shown to the project's users; keep internals out of it. */
 	failReview(review: ReviewRef, reason: string): Promise<void>;
-	/** Model usage of a chat job. Takes stored entries out of `usage` as it goes. */
-	recordChatUsage(chat: ChatRef, usage: ModelUsage[]): Promise<void>;
+	/**
+	 * Model usage of a chat job. Takes stored entries out of `usage` as it goes. `billable` when
+	 * the job answered a question; Appwrite charges a chat once, on its first billable report.
+	 */
+	recordChatUsage(
+		chat: ChatRef,
+		usage: ModelUsage[],
+		options: { billable: boolean }
+	): Promise<void>;
 }

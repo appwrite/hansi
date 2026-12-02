@@ -36,7 +36,7 @@ export class MemoryResultsSink implements ResultsSink {
 	readonly learnings: { body: string; author: string; sourceUrl: string }[] = [];
 	readonly events: TraceEvent[] = [];
 	readonly usage: ModelUsage[] = [];
-	readonly chatUsage: { chat: ChatRef; usage: ModelUsage[] }[] = [];
+	readonly chatUsage: { chat: ChatRef; usage: ModelUsage[]; billable: boolean }[] = [];
 	readonly skipped: { reviewId: string; reason: string }[] = [];
 	readonly failed: { reviewId: string; reason: string }[] = [];
 	private clock = 0;
@@ -152,8 +152,12 @@ export class MemoryResultsSink implements ResultsSink {
 		this.failed.push({ reviewId: ref.reviewId, reason });
 	}
 
-	async recordChatUsage(chat: ChatRef, usage: ModelUsage[]): Promise<void> {
-		this.chatUsage.push({ chat, usage: usage.splice(0) });
+	async recordChatUsage(
+		chat: ChatRef,
+		usage: ModelUsage[],
+		options: { billable: boolean }
+	): Promise<void> {
+		this.chatUsage.push({ chat, usage: usage.splice(0), billable: options.billable });
 	}
 
 	private end(ref: ReviewRef, status: ReviewRecord['status']): ReviewRecord {

@@ -188,6 +188,10 @@ export async function runChatJob(
 
 	const usage: ModelUsage[] = [];
 	const chat: ChatRef = { ...pull, commentId: comment.id };
+	// Only an answer to a question is billed. A reply that settled a finding (fixed, or intended)
+	// carried out a request, like a review asked for by a mention, and an answer that failed was
+	// never given: both cost nothing, though their model calls are still recorded.
+	let billable = false;
 	try {
 		const pr = await github.getPullRequest(job.pullNumber);
 		files.headSha = pr.headSha;
@@ -280,6 +284,7 @@ export async function runChatJob(
 		});
 
 		await reply(`${answer}\n\n${marker}`);
+		billable = !settled;
 		await unacknowledge();
 		// A finding settled in the conversation (fixed, or intended) closes its thread after the
 		// answer: the one replied in, or the threads of the inline findings a conversation comment
@@ -314,7 +319,7 @@ export async function runChatJob(
 	} finally {
 		if (usage.length) {
 			await results
-				.recordChatUsage(chat, usage)
+				.recordChatUsage(chat, usage, { billable })
 				.catch((error: unknown) => log.warn('could not record chat usage', { err: error }));
 		}
 	}

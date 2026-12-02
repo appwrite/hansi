@@ -142,12 +142,14 @@ export class AppwriteResultsSink implements ResultsSink {
 		}
 	}
 
-	async recordChatUsage(chat: ChatRef, usage: ModelUsage[]) {
+	async recordChatUsage(chat: ChatRef, usage: ModelUsage[], options: { billable: boolean }) {
 		while (usage.length) {
 			await this.api.request('POST', `${repositoryPath(chat)}/usage`, {
 				projectId: chat.projectId,
 				pullNumber: chat.pullNumber,
 				commentId: wireId(chat.commentId),
+				// Every batch says so: Appwrite charges the chat once however many carry it.
+				billable: options.billable,
 				usage: usage.slice(0, BATCH)
 			});
 			usage.splice(0, BATCH);

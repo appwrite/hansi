@@ -260,7 +260,8 @@ describe('AppwriteResultsSink', () => {
 
 		await sink.recordChatUsage(
 			{ projectId: 'project-1', repositoryId: 'repo-1', pullNumber: 7, commentId: '11' },
-			usage
+			usage,
+			{ billable: true }
 		);
 
 		expect(usage).toHaveLength(0);
@@ -273,6 +274,7 @@ describe('AppwriteResultsSink', () => {
 					projectId: 'project-1',
 					pullNumber: 7,
 					commentId: 11,
+					billable: true,
 					usage: [
 						{
 							role: 'chat',
