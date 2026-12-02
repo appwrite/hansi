@@ -55,8 +55,10 @@ const schema = z
 		/** Defaults to the reviewer's. */
 		HANSI_VERIFY_REASONING: z.enum(reasoningEfforts).optional(),
 		/**
-		 * Output tokens per model call, thinking included, for every model. Lower it for a model
-		 * whose cap is smaller, such as Claude 3 or 3.5 (4k to 8k).
+		 * Output tokens per model call, thinking included, for every model. Without it Bedrock caps
+		 * Claude below what thinking plus a whole review needs. Lower it for a model whose output cap
+		 * is smaller, such as Claude 3 or 3.5 (4k to 8k) or GPT-4o (16k): the provider refuses a
+		 * call that asks for more.
 		 */
 		HANSI_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().default(32_000),
 
