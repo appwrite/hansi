@@ -1,4 +1,5 @@
 import type {
+	ChatOutcome,
 	ChatRef,
 	FindingRecord,
 	FindingStatus,
@@ -142,12 +143,14 @@ export class AppwriteResultsSink implements ResultsSink {
 		}
 	}
 
-	async recordChatUsage(chat: ChatRef, usage: ModelUsage[]) {
+	async recordChatUsage(chat: ChatRef, usage: ModelUsage[], outcome: ChatOutcome) {
 		while (usage.length) {
 			await this.api.request('POST', `${repositoryPath(chat)}/usage`, {
 				projectId: chat.projectId,
 				pullNumber: chat.pullNumber,
 				commentId: wireId(chat.commentId),
+				// Sent with every batch: Appwrite decides on the first one it stores.
+				settled: outcome.settled,
 				usage: usage.slice(0, BATCH)
 			});
 			usage.splice(0, BATCH);

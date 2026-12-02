@@ -188,6 +188,8 @@ export async function runChatJob(
 
 	const usage: ModelUsage[] = [];
 	const chat: ChatRef = { ...pull, commentId: comment.id };
+	// Set once the answer resolved or dismissed a finding. Appwrite bills such a chat nothing.
+	let settled = false;
 	try {
 		const pr = await github.getPullRequest(job.pullNumber);
 		files.headSha = pr.headSha;
@@ -217,7 +219,6 @@ export async function runChatJob(
 
 		// Only the pull request's author settles a finding; anyone else gets an answer.
 		const byAuthor = comment.author.toLowerCase() === pr.author.toLowerCase();
-		let settled = false;
 		const learnings = await results.listLearnings(job.repository);
 
 		const token = await github.getInstallationToken();
@@ -314,7 +315,7 @@ export async function runChatJob(
 	} finally {
 		if (usage.length) {
 			await results
-				.recordChatUsage(chat, usage)
+				.recordChatUsage(chat, usage, { settled })
 				.catch((error: unknown) => log.warn('could not record chat usage', { err: error }));
 		}
 	}
