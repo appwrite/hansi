@@ -19,6 +19,9 @@ describe('parseEnv', () => {
 		expect(env.HANSI_JOBS_PORT).toBe(8081);
 		expect(env.HANSI_CONSUMER_COMMAND).toBeUndefined();
 		expect(env.HANSI_SANDBOX_RUNTIME_CLASS).toBe('gvisor');
+		const empty = parseEnv({ ...required, HANSI_AI_BASE_URL: '', HANSI_PORT: '' });
+		expect(empty.HANSI_AI_BASE_URL).toBeUndefined();
+		expect(empty.HANSI_PORT).toBe(8080);
 	});
 
 	test("keeps every strength's models on the review model's provider", () => {
