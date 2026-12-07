@@ -16,8 +16,9 @@ FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a4203
 FROM appwrite/base:2.6.3@sha256:623b8e1e1e69d87de786a04ef03c4875c9c13f56b02cc1d699cf90f23e8c6972
 
 # The review's tools run git (checkouts, history) and ripgrep (grep). Nothing from a reviewed
-# repository runs in this container: commands go to orchestrator sandboxes.
-RUN apk add --no-cache ca-certificates git ripgrep libstdc++ libgcc \
+# repository runs in this container: commands go to orchestrator sandboxes. gcompat loads the
+# arm64 Swift grammar, the one ast-grep prebuild linked against glibc.
+RUN apk add --no-cache ca-certificates git ripgrep libstdc++ libgcc gcompat \
 	&& adduser -D -H -u 1000 hansi
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 
