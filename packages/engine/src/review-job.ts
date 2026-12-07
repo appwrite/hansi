@@ -838,7 +838,7 @@ async function postReview(
 		});
 	}
 
-	const submit = (inlineFindings: typeof inline, bodyFindings: Finding[]) =>
+	const submit = (inlineFindings: typeof inline, bodyFindings: Finding[], event: ReviewEvent) =>
 		github.createReview({
 			pullNumber: pr.number,
 			commitId: pr.headSha,
@@ -857,21 +857,38 @@ async function postReview(
 			event
 		});
 
-	let created: Awaited<ReturnType<typeof submit>>;
-	try {
-		created = await submit(inline, inBody);
-	} catch (error) {
-		// GitHub rejects the whole review if one comment position is invalid. Don't lose the
-		// findings: fall back to listing them all in the review body.
-		if (!isUnprocessable(error) || inline.length === 0) throw error;
-		log.warn('inline comments rejected, posting findings in the review body', { err: error });
-		const fallback = await submit(
-			[],
-			findings.filter((_, index) => ids[index] === null)
-		);
-		return { reviewId: fallback.id, commentIds: ids };
+	// What the provider refuses as a whole, it refuses for one of two reasons. GitHub rejects the
+	// whole review if one comment position is invalid: the findings then go in the review body.
+	// GitHub and Gitea refuse to approve or request changes on the reviewer's own pull request,
+	// common on self-hosted, where the connected account also opens pull requests: the review is
+	// then posted as a comment. Each attempt runs only after the one before it was refused.
+	const decisive = event !== 'COMMENT';
+	const attempts: { inline: boolean; event: ReviewEvent }[] = [
+		{ inline: true, event },
+		...(decisive ? [{ inline: true, event: 'COMMENT' as const }] : []),
+		...(inline.length > 0 ? [{ inline: false, event }] : []),
+		...(inline.length > 0 && decisive ? [{ inline: false, event: 'COMMENT' as const }] : [])
+	];
+	let created: Awaited<ReturnType<typeof submit>> | undefined;
+	let withInline = false;
+	for (const [index, attempt] of attempts.entries()) {
+		try {
+			created = attempt.inline
+				? await submit(inline, inBody, attempt.event)
+				: await submit(
+						[],
+						findings.filter((_, i) => ids[i] === null),
+						attempt.event
+					);
+			withInline = attempt.inline;
+			break;
+		} catch (error) {
+			if (!isUnprocessable(error) || index === attempts.length - 1) throw error;
+			log.warn('review rejected, retrying', { err: error, next: attempts[index + 1] });
+		}
 	}
-	if (inline.length === 0) return { reviewId: created.id, commentIds: ids };
+	if (!created) throw new Error('no review attempt ran');
+	if (!withInline || inline.length === 0) return { reviewId: created.id, commentIds: ids };
 
 	const comments = await github.listReviewComments(pr.number, created.id);
 	const used = new Set<string>();

@@ -415,4 +415,80 @@ describe('runReviewJob', () => {
 		expect(check?.title).toBe('Review failed');
 		expect(check?.summary).toBe('The review did not finish.');
 	});
+
+	describe('when the provider refuses the review', () => {
+		const unprocessable = (message: string) => Object.assign(new Error(message), { status: 422 });
+		/** Reviews the division-by-zero pull request with a provider that refuses some submissions. */
+		async function review(refuse: (input: { event: string; comments: unknown[] }) => Error | null) {
+			const model = new MockLanguageModelV4({
+				doGenerate: [
+					toolCall('submit_review', {
+						summary: 'Divides for real.',
+						findings: [finding],
+						tier: 'B'
+					}),
+					toolCall('submit_verdicts', {
+						verdicts: [{ id: 'F1', keep: true, reason: 'b is not checked' }]
+					})
+				]
+			});
+			const { github, results, context } = setup([model]);
+			github.patches = [
+				{
+					path: 'src/math.ts',
+					patch:
+						'@@ -1,3 +1,3 @@\n export function divide(a, b) {\n-  return 0;\n+  return a / b;\n }'
+				}
+			];
+			results.queue({ id: 'review1' });
+			const create = github.createReview.bind(github);
+			const events: string[] = [];
+			github.createReview = async (input) => {
+				events.push(input.event);
+				const error = refuse(input);
+				if (error) throw error;
+				return create(input);
+			};
+			const outcome = await runReviewJob(job(), context, first).then(
+				() => null,
+				(error: unknown) => error
+			);
+			return { github, results, events, outcome };
+		}
+
+		test("on the reviewer's own pull request, posts the inline comments as a comment", async () => {
+			const { github, results, events } = await review(({ event }) =>
+				event === 'COMMENT' ? null : unprocessable('reject your own pull is not allowed')
+			);
+
+			expect(events).toEqual(['REQUEST_CHANGES', 'COMMENT']);
+			const [posted] = github.reviews;
+			expect(posted?.event).toBe('COMMENT');
+			expect(posted?.comments.map((c) => [c.path, c.line])).toEqual([['src/math.ts', 2]]);
+			const [stored] = results.findings.filter((f) => f.status === 'posted');
+			expect(stored?.providerCommentId).toBe(github.reviewComments[0]!.id);
+		});
+
+		test('with a comment the provider cannot place, still requests changes from the body', async () => {
+			const { github, events } = await review(({ comments }) =>
+				comments.length > 0 ? unprocessable('position is invalid') : null
+			);
+
+			expect(events).toEqual(['REQUEST_CHANGES', 'COMMENT', 'REQUEST_CHANGES']);
+			const [posted] = github.reviews;
+			expect(posted?.event).toBe('REQUEST_CHANGES');
+			expect(posted?.comments).toEqual([]);
+			expect(posted?.body).toContain('Division by zero');
+		});
+
+		test('any other error is not retried', async () => {
+			const { github, events, outcome } = await review(() =>
+				Object.assign(new Error('forbidden'), { status: 403 })
+			);
+
+			expect(events).toEqual(['REQUEST_CHANGES']);
+			expect(github.reviews).toHaveLength(0);
+			expect(outcome).toBeInstanceOf(Error);
+		});
+	});
 });
