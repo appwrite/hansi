@@ -120,7 +120,9 @@ const schema = z
 export type Env = z.infer<typeof schema>;
 
 export function parseEnv(source: Record<string, string | undefined>): Env {
-	const result = schema.safeParse(source);
+	// Compose passes an unset variable as an empty string, which means unset here too.
+	const set = Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ''));
+	const result = schema.safeParse(set);
 	if (!result.success) {
 		throw new Error(`invalid environment:\n${z.prettifyError(result.error)}`);
 	}
