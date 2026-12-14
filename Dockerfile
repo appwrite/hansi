@@ -13,7 +13,7 @@ RUN composer install --no-dev --no-interaction --no-progress --prefer-dist \
 FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS bun
 
 # PHP 8.5 with Swoole, Redis and igbinary: the runtime Appwrite's own workers read queues on.
-FROM appwrite/base:2.6.3@sha256:623b8e1e1e69d87de786a04ef03c4875c9c13f56b02cc1d699cf90f23e8c6972
+FROM appwrite/base:2.7.0@sha256:685a9da582db451e64934a6850dd5e29a00062c3c658920166674ade92a3b06c
 
 # The review's tools run git (checkouts, history) and ripgrep (grep). Nothing from a reviewed
 # repository runs in this container: commands go to orchestrator sandboxes. gcompat loads the
