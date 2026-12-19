@@ -38,7 +38,24 @@ $port = (int) $env('HANSI_JOBS_PORT', '8081');
 // How long a stopping consumer waits for running jobs before it gives their deliveries back.
 $shutdownTimeout = (float) $env('HANSI_SHUTDOWN_TIMEOUT', '3600');
 
-$broker = Broker::factory($url, $name, $env('HANSI_QUEUE_USER'), $env('HANSI_QUEUE_PASSWORD'));
+// On a fresh cluster the queue may not exist until Appwrite first publishes to it, and the
+// broker waits for it. A stop signal ends that wait: nothing was received, so nothing is owed.
+// There is no pcntl in the image, so the pause listens for the signal through Swoole; outside
+// it the default action applies, and the server installs its own handlers when it starts.
+$wait = static function (float $seconds): bool {
+    $signal = false;
+    Coroutine\run(static function () use ($seconds, &$signal): void {
+        $signal = Coroutine\System::waitSignal([SIGTERM, SIGINT], $seconds);
+    });
+
+    return $signal === false;
+};
+
+$broker = Broker::factory($url, $name, $env('HANSI_QUEUE_USER'), $env('HANSI_QUEUE_PASSWORD'), $wait);
+if ($broker === null) {
+    Log::info('queue consumer stopped before the queue was provisioned', ['queue' => $name]);
+    exit(0);
+}
 $queue = new Queue($name);
 
 $adapter = new Adapter($broker, workerNum: 1, shutdownTimeout: $shutdownTimeout);
