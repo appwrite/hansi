@@ -290,11 +290,17 @@ describe('AppwriteResultsSink', () => {
 		]);
 	});
 
-	test('treats a review that already ended as done', async () => {
-		const sink = new AppwriteResultsSink(serve(invalidStatus));
+	test('treats a review that already ended or was deleted as done', async () => {
+		let answer = invalidStatus;
+		const sink = new AppwriteResultsSink(serve(() => answer()));
 
-		expect(await sink.startReview(review, { headSha: 'h', baseSha: 'b' })).toBe(false);
-		await sink.failReview(review, 'Broke.');
+		for (const type of [undefined, 'review_not_found', 'project_not_found']) {
+			if (type) {
+				answer = () => Response.json({ message: 'Not found.', code: 404, type }, { status: 404 });
+			}
+			expect(await sink.startReview(review, { headSha: 'h', baseSha: 'b' })).toBe(false);
+			await sink.failReview(review, 'Broke.');
+		}
 	});
 
 	test('throws other failures with their status and type', async () => {

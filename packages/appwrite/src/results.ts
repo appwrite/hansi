@@ -19,6 +19,12 @@ import type { AppwriteConfig } from './config';
 const BATCH = 100;
 
 /**
+ * Appwrite's error types for a review whose status can never change again: it already ended, or it
+ * or its project was deleted.
+ */
+const ENDED = ['review_status_invalid', 'review_not_found', 'project_not_found'];
+
+/**
  * Writes review results through Appwrite's internal Reviews API into the project's review
  * collections, where the Console reads them and Realtime streams progress.
  */
@@ -180,7 +186,10 @@ export class AppwriteResultsSink implements ResultsSink {
 		await this.status(review, { status: 'failed', reason });
 	}
 
-	/** False when the review already ended, e.g. on a redelivery of a job that finished. */
+	/**
+	 * False when the review already ended, e.g. on a redelivery of a job that finished, or is gone.
+	 * Thrown instead, the worker would keep the job on the queue for as long as it could not be told.
+	 */
 	private async status(review: ReviewRef, body: Record<string, unknown>): Promise<boolean> {
 		try {
 			await this.api.request('PATCH', `${path(review)}/status`, {
@@ -189,7 +198,7 @@ export class AppwriteResultsSink implements ResultsSink {
 			});
 			return true;
 		} catch (error) {
-			if (error instanceof AppwriteError && error.type === 'review_status_invalid') return false;
+			if (error instanceof AppwriteError && ENDED.includes(error.type)) return false;
 			throw error;
 		}
 	}
