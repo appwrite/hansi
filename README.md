@@ -165,7 +165,7 @@ Each repository in Appwrite reviews at a strength, sent with every review job:
 
 Only the models are configured, since their ids depend on the provider; the rest is fixed in `apps/service/src/models.ts`. A strength without a review model of its own reviews with normal's models, so jobs from an Appwrite that sends strengths run before they are configured. Every model uses the review model's provider, and every strength reasons with `HANSI_REVIEW_REASONING` and `HANSI_VERIFY_REASONING`. Chat jobs answer with normal's models whatever the strength. Model metrics carry a `strength` label for reviews, so the cost of each strength can be compared.
 
-On Redis, which counts no deliveries, the consumer gives a job 3 attempts: the second 10 s after the first, the third 60 s after the second. On NATS the attempts and backoff are the ones Appwrite provisioned on the queue's work consumer.
+On Redis, which counts no deliveries, the consumer gives a job 3 attempts: the second 10 s after the first, the third 60 s after the second. On NATS the attempts and backoff are the ones Appwrite provisioned on the queue's work consumer. Appwrite provisions a queue on its first publish, so on a fresh cluster the consumer waits for it, looking again every minute at most, instead of exiting.
 
 ### Models
 
