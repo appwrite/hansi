@@ -10,10 +10,10 @@ COPY apps/consumer/composer.json apps/consumer/composer.lock ./
 RUN composer install --no-dev --no-interaction --no-progress --prefer-dist \
 	--ignore-platform-reqs --optimize-autoloader
 
-FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS bun
+FROM oven/bun:1.5.0-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88ae870f5fc86e897645 AS bun
 
 # PHP 8.5 with Swoole, Redis and igbinary: the runtime Appwrite's own workers read queues on.
-FROM appwrite/base:2.7.3@sha256:4ffd5f6778e15f664c47891fa6045b22ef21486f15a2ddeb639d19fa190484f1
+FROM appwrite/base:2.7.4@sha256:b1986dc723d965d3c3321a490d6767a2094664f17d58589909386a571b2fc9c1
 
 # The review's tools run git (checkouts, history) and ripgrep (grep). Nothing from a reviewed
 # repository runs in this container: commands go to orchestrator sandboxes. gcompat loads the
